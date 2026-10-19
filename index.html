@@ -1109,7 +1109,10 @@
     // 2. Render Học sinh cần hỗ trợ (< 5.0)
     const canHoTro = validStudents.filter(item => item.diem < 5.0).reverse();
     let htmlCanHoTro = `
-      <h3 style="margin-bottom: 12px; font-size: 1.1rem; color: var(--danger); font-weight: 700; display: flex; align-items: center; gap: 6px;">🆘 Học sinh cần hỗ trợ (< 5.0)</h3>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+        <h3 style="margin: 0; font-size: 1.1rem; color: var(--danger); font-weight: 700; display: flex; align-items: center; gap: 6px;">🆘 Học sinh cần hỗ trợ (< 5.0)</h3>
+        ${canHoTro.length > 0 ? `<button type="button" id="nut-tai-can-ho-tro" style="background: var(--danger); color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">⬇️ Tải danh sách</button>` : ''}
+      </div>
       <div style="background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e5e7eb; overflow: hidden; max-height: 250px; overflow-y: auto;">
         <table class="bang-diem" style="margin-bottom: 0;">
     `;
@@ -1124,6 +1127,19 @@
     if (canHoTro.length === 0) htmlCanHoTro += `<tr><td colspan="2" style="text-align: center; color: var(--success); font-weight: 500;">Tuyệt vời! Không có học sinh nào dưới trung bình.</td></tr>`;
     htmlCanHoTro += `</table></div>`;
     document.getElementById('can-ho-tro-container').innerHTML = htmlCanHoTro;
+    const btnTaiCHT = document.getElementById('nut-tai-can-ho-tro');
+    if (btnTaiCHT) {
+      btnTaiCHT.onclick = () => {
+        const dsXuat = canHoTro.map((item, i) => ({
+          'STT': i + 1,
+          'Họ': item.hs['Họ'] || '',
+          'Tên': item.hs['Tên'] || '',
+          'Lớp': item.hs['Lớp'] || '',
+          'Điểm TB': item.diem
+        }));
+        xuatExcelBaoCao(dsXuat, `HocSinhCanHoTro_${ky}_${lop}`);
+      };
+    }
 
     // 3. Bảng Xếp loại
     const total = mucLoai.Tot + mucLoai.Kha + mucLoai.Dat + mucLoai.ChuaDat;
