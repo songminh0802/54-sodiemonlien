@@ -414,6 +414,111 @@
       padding: 6px 8px;
     }
 
+    /* TÌM KIẾM THÔNG MINH TAB XEM THEO LỚP */
+    .khu-vuc-tim-kiem {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 12px 0 14px;
+    }
+
+    .hang-tim-kiem {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .o-tim-boc {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+      display: flex;
+      align-items: center;
+    }
+
+    .o-tim-boc .icon-tim {
+      position: absolute;
+      left: 12px;
+      font-size: 0.95rem;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+
+    .o-tim-boc input {
+      width: 100%;
+      padding: 10px 36px 10px 36px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+    }
+
+    .nut-xoa-tim {
+      position: absolute;
+      right: 8px;
+      background: #e2e8f0;
+      color: #475569;
+      border: none;
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .nut-xoa-tim:hover {
+      background: #cbd5e1;
+      color: #0f172a;
+    }
+
+    .dem-ket-qua-tim {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .bo-loc-nhanh {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .chip-loc {
+      background: #ffffff;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip-loc:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .chip-loc.dang-chon {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    tr.an-bo-loc {
+      display: none !important;
+    }
+
     .an { display: none !important; }
 
     /* DASHBOARD CSS */
@@ -506,7 +611,7 @@
     /* CẤU HÌNH IN BÁO CÁO (PRINT) */
     @media print {
       body { background: #fff; margin: 0; padding: 0; font-family: 'Times New Roman', serif; }
-      header.trang, nav.tab, .hang-nhap, .ghi-chu, #thong-bao-thong-ke, #thong-bao-lop, .khoa-quan-tri, .thanh-nhap-diem { display: none !important; }
+      header.trang, nav.tab, .hang-nhap, .ghi-chu, #thong-bao-thong-ke, #thong-bao-lop, .khoa-quan-tri, .thanh-nhap-diem, .khu-vuc-tim-kiem { display: none !important; }
       .the { box-shadow: none !important; border: none !important; padding: 0 !important; }
       
       .chi-hien-khi-in { display: block !important; }
@@ -717,6 +822,24 @@
           <button class="nut" id="nut-xuat-excel-lop" style="display:none; background:var(--success)">Tải về Excel</button>
         </div>
         <div id="thong-bao-lop"></div>
+        <div id="khu-vuc-tim-kiem" class="khu-vuc-tim-kiem an">
+          <div class="hang-tim-kiem">
+            <div class="o-tim-boc">
+              <span class="icon-tim">🔍</span>
+              <input type="text" id="o-tim-kiem-lop" placeholder="Tìm tên (không dấu), STT, nhận xét, hoặc gõ <5, >=8, thieu...">
+              <button type="button" id="nut-xoa-tim" class="nut-xoa-tim an" title="Xóa từ khóa">✕</button>
+            </div>
+            <span id="dem-ket-qua-tim" class="dem-ket-qua-tim"></span>
+          </div>
+          <div class="bo-loc-nhanh" id="bo-loc-nhanh">
+            <button type="button" class="chip-loc dang-chon" data-loc="ALL">Tất cả</button>
+            <button type="button" class="chip-loc" data-loc="TOT">🟢 Tốt (≥8)</button>
+            <button type="button" class="chip-loc" data-loc="KHA">🔵 Khá (6.5–7.9)</button>
+            <button type="button" class="chip-loc" data-loc="DAT">🟡 Đạt (5–6.4)</button>
+            <button type="button" class="chip-loc" data-loc="CHUADAT">🔴 Chưa đạt (&lt;5)</button>
+            <button type="button" class="chip-loc" data-loc="THIEU_TX" id="chip-thieu-tx">⚠️ Thiếu điểm TX</button>
+          </div>
+        </div>
         <div id="thanh-cong-cu-nhap"></div>
         <div id="ket-qua-lop"></div>
       </div>
@@ -920,6 +1043,144 @@
   const COT_KHONG_SUA = ['Lớp', 'STT', 'Họ', 'Tên', 'ĐTB mhk', 'TB Cả năm', 'Xếp loại', 'Xếp hạng'];
   const COT_VAN_BAN = ['Nhận xét', 'Ghi chú'];
 
+  // Trạng thái tìm kiếm thông minh
+  let currentSearchQuery = '';
+  let currentQuickFilter = 'ALL';
+  let currentActiveTXCols = [];
+
+  function boDauTiengViet(str) {
+    return (str || '')
+      .toString()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function resetTimKiemLop() {
+    currentSearchQuery = '';
+    currentQuickFilter = 'ALL';
+    const inputTim = document.getElementById('o-tim-kiem-lop');
+    if (inputTim) inputTim.value = '';
+    const btnXoa = document.getElementById('nut-xoa-tim');
+    if (btnXoa) btnXoa.classList.add('an');
+    document.querySelectorAll('#bo-loc-nhanh .chip-loc').forEach(btn => {
+      btn.classList.toggle('dang-chon', btn.dataset.loc === 'ALL');
+    });
+  }
+
+  function kiemTraKhopTimKiem(hs, query, quickFilter, activeTXCols, ky) {
+    const cotDiem = (ky === 'CaNam') ? 'TB Cả năm' : 'ĐTB mhk';
+    const dtbRaw = (hs[cotDiem] ?? '').toString().trim();
+    const dtb = dtbRaw !== '' ? parseFloat(dtbRaw.replace(',', '.')) : NaN;
+    const isThieuTX = activeTXCols.length > 0 && activeTXCols.some(tx => (hs[tx] ?? '').toString().trim() === '');
+
+    // 1. Lọc theo chip nhanh
+    if (quickFilter === 'TOT' && !(dtb >= 8.0)) return false;
+    if (quickFilter === 'KHA' && !(dtb >= 6.5 && dtb < 8.0)) return false;
+    if (quickFilter === 'DAT' && !(dtb >= 5.0 && dtb < 6.5)) return false;
+    if (quickFilter === 'CHUADAT' && !(!isNaN(dtb) && dtb < 5.0)) return false;
+    if (quickFilter === 'THIEU_TX' && !isThieuTX) return false;
+
+    // 2. Lọc theo ô tìm kiếm thông minh
+    const qRaw = (query || '').trim();
+    if (!qRaw) return true;
+
+    // 2a. Biểu thức so sánh điểm: <5, >=8, <=6.5, >7, =10
+    const cmpMatch = qRaw.match(/^(>=|<=|>|<|=)\s*(\d+(?:[.,]\d+)?)$/);
+    if (cmpMatch) {
+      if (isNaN(dtb)) return false;
+      const op = cmpMatch[1];
+      const target = parseFloat(cmpMatch[2].replace(',', '.'));
+      if (op === '>=') return dtb >= target;
+      if (op === '<=') return dtb <= target;
+      if (op === '>') return dtb > target;
+      if (op === '<') return dtb < target;
+      if (op === '=') return Math.abs(dtb - target) < 0.001;
+    }
+
+    // 2b. Từ khóa "thieu" / "thiếu" -> học sinh thiếu điểm TX
+    const qNorm = boDauTiengViet(qRaw);
+    if (qNorm === 'thieu' || qNorm === 'thieu diem' || qNorm === 'thieu tx') {
+      return isThieuTX;
+    }
+
+    // 2c. Tìm kiếm đa từ không dấu trên Họ, Tên, STT, Nhận xét, Ghi chú, ĐTB
+    const fullText = boDauTiengViet([
+      hs['STT'],
+      hs['Họ'],
+      hs['Tên'],
+      `${hs['Họ'] || ''} ${hs['Tên'] || ''}`,
+      hs['Nhận xét'],
+      hs['Ghi chú'],
+      dtbRaw
+    ].join(' '));
+
+    const tokens = qNorm.split(' ').filter(Boolean);
+    return tokens.every(tok => fullText.includes(tok));
+  }
+
+  function apDungTimKiemLop() {
+    const rows = document.querySelectorAll('#ket-qua-lop tr[data-row-idx]');
+    const btnXoa = document.getElementById('nut-xoa-tim');
+    if (btnXoa) btnXoa.classList.toggle('an', currentSearchQuery.trim() === '');
+
+    if (!rows.length) return;
+
+    let hienThi = 0;
+    const tong = currentLopData.length;
+
+    rows.forEach(tr => {
+      const idx = parseInt(tr.dataset.rowIdx, 10);
+      const hs = currentLopData[idx];
+      const khop = hs && kiemTraKhopTimKiem(hs, currentSearchQuery, currentQuickFilter, currentActiveTXCols, currentKyLop);
+      tr.classList.toggle('an-bo-loc', !khop);
+      if (khop) hienThi++;
+    });
+
+    const emptyRow = document.getElementById('dong-khong-ket-qua');
+    if (emptyRow) emptyRow.classList.toggle('an', hienThi > 0);
+
+    const demEl = document.getElementById('dem-ket-qua-tim');
+    if (demEl) {
+      if (currentSearchQuery.trim() !== '' || currentQuickFilter !== 'ALL') {
+        demEl.textContent = `Hiển thị ${hienThi} / ${tong} học sinh`;
+        demEl.style.color = hienThi === 0 ? 'var(--danger)' : 'var(--primary)';
+      } else {
+        demEl.textContent = `Tổng ${tong} học sinh`;
+        demEl.style.color = 'var(--text-muted)';
+      }
+    }
+  }
+
+  // Gắn sự kiện cho thanh tìm kiếm thông minh
+  document.getElementById('o-tim-kiem-lop').addEventListener('input', (e) => {
+    currentSearchQuery = e.target.value;
+    apDungTimKiemLop();
+  });
+
+  document.getElementById('nut-xoa-tim').addEventListener('click', () => {
+    currentSearchQuery = '';
+    const inp = document.getElementById('o-tim-kiem-lop');
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+    apDungTimKiemLop();
+  });
+
+  document.querySelectorAll('#bo-loc-nhanh .chip-loc').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentQuickFilter = btn.dataset.loc;
+      document.querySelectorAll('#bo-loc-nhanh .chip-loc').forEach(b => b.classList.remove('dang-chon'));
+      btn.classList.add('dang-chon');
+      apDungTimKiemLop();
+    });
+  });
+
   function escapeAttr(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -1083,7 +1344,9 @@
     isEditMode = false;
     dirtyCells.clear();
     invalidCells.clear();
+    resetTimKiemLop();
     capNhatThanhCongCuNhap();
+    document.getElementById('khu-vuc-tim-kiem').classList.add('an');
 
     hienThongBao('thong-bao-lop', '', '');
     document.getElementById('ket-qua-lop').innerHTML = 'Đang tải...';
@@ -1171,9 +1434,19 @@
         if (e.key === 'Enter' || e.key === 'ArrowDown') {
           e.preventDefault();
           nextRow = row + 1;
+          while (nextRow < currentLopData.length) {
+            const tr = document.querySelector(`#ket-qua-lop tr[data-row-idx="${nextRow}"]`);
+            if (tr && !tr.classList.contains('an-bo-loc')) break;
+            nextRow++;
+          }
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
           nextRow = row - 1;
+          while (nextRow >= 0) {
+            const tr = document.querySelector(`#ket-qua-lop tr[data-row-idx="${nextRow}"]`);
+            if (tr && !tr.classList.contains('an-bo-loc')) break;
+            nextRow--;
+          }
         } else if (e.key === 'ArrowRight' && !COT_VAN_BAN.includes(col)) {
           if (inp.selectionStart === inp.value.length) {
             e.preventDefault();
@@ -1229,6 +1502,7 @@
   function renderDanhSachLop(ds, ky) {
     if (!ds.length) {
       document.getElementById('ket-qua-lop').innerHTML = '<p class="ghi-chu">Chưa có dữ liệu cho kỳ này.</p>';
+      document.getElementById('khu-vuc-tim-kiem').classList.add('an');
       capNhatThanhCongCuNhap();
       return;
     }
@@ -1266,6 +1540,7 @@
     const allTXCols = ['TX1', 'TX2', 'TX3', 'TX4'];
     // Chỉ cảnh báo cột TX nào mà ĐÃ CÓ ít nhất 1 học sinh được nhập điểm (tức là cột đó đang được sử dụng)
     const activeTXCols = allTXCols.filter(tx => ds.some(hs => hs[tx] !== undefined && hs[tx].toString().trim() !== ''));
+    currentActiveTXCols = activeTXCols;
     
     if (activeTXCols.length > 0) {
         const dsThieu = [];
@@ -1303,7 +1578,7 @@
       const xl = xepLoaiDiem(hs[cotDiem]);
       const hang = hs['Xếp hạng'] ? `<span style="font-weight: bold; color: var(--primary)">${hs['Xếp hạng']}</span>` : '-';
       
-      html += `<tr>${columnsToRender.map(c => {
+      html += `<tr data-row-idx="${rowIdx}">${columnsToRender.map(c => {
          if (c === 'Xếp loại') return `<td data-calc-xl="${rowIdx}">${xl}</td>`;
          if (c === 'Xếp hạng') return `<td style="text-align: center">${hang}</td>`;
          const val = hs[c] ?? '';
@@ -1325,6 +1600,7 @@
          return `<td${dtbAttr}>${valFmt}</td>`;
       }).join('')}</tr>`;
     });
+    html += `<tr id="dong-khong-ket-qua" class="an"><td colspan="${columnsToRender.length}" style="text-align:center; color:var(--text-muted); padding:24px; font-style:italic;">Không tìm thấy học sinh nào phù hợp với điều kiện lọc.</td></tr>`;
     html += '</table></div>';
 
     // Tính toán bảng thống kê chi tiết cho từng cột điểm
@@ -1379,6 +1655,13 @@
     statsHtml += `</table></div></div>`;
 
     document.getElementById('ket-qua-lop').innerHTML = html + statsHtml + warningHtml;
+
+    // Hiện thanh tìm kiếm thông minh & cập nhật trạng thái lọc
+    const khuTim = document.getElementById('khu-vuc-tim-kiem');
+    if (khuTim) khuTim.classList.remove('an');
+    const chipThieu = document.getElementById('chip-thieu-tx');
+    if (chipThieu) chipThieu.classList.toggle('an', activeTXCols.length === 0);
+    apDungTimKiemLop();
 
     capNhatThanhCongCuNhap();
     if (isEditMode) {
