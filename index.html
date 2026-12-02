@@ -328,6 +328,92 @@
     .diem-kem { color: var(--danger); font-weight: 700; }
     .diem-yeu { color: var(--warning); font-weight: 700; }
 
+    /* CHẾ ĐỘ NHẬP ĐIỂM TRỰC TIẾP */
+    .thanh-nhap-diem {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin: 14px 0 12px;
+      position: sticky;
+      top: 8px;
+      z-index: 20;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .thanh-nhap-diem .trang-thai-nhap {
+      font-size: 0.9rem;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .thanh-nhap-diem .huong-dan-phim {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .thanh-nhap-diem .nhom-nut-nhap {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .thanh-nhap-diem .nut-nho {
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      border-radius: 8px;
+    }
+
+    input.o-diem {
+      width: 64px;
+      min-width: 64px;
+      flex: none;
+      padding: 6px 6px;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text-main);
+    }
+
+    input.o-diem.cot-chu {
+      width: 190px;
+      min-width: 160px;
+      text-align: left;
+      font-weight: 400;
+    }
+
+    input.o-diem:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--border-focus);
+      background: #ffffff;
+    }
+
+    input.o-diem.da-sua {
+      background: #fef9c3;
+      border-color: #eab308;
+    }
+
+    input.o-diem.loi-diem {
+      background: #fee2e2;
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    table.bang-diem.dang-nhap-diem td {
+      padding: 6px 8px;
+    }
+
     .an { display: none !important; }
 
     /* DASHBOARD CSS */
@@ -420,7 +506,7 @@
     /* CẤU HÌNH IN BÁO CÁO (PRINT) */
     @media print {
       body { background: #fff; margin: 0; padding: 0; font-family: 'Times New Roman', serif; }
-      header.trang, nav.tab, .hang-nhap, .ghi-chu, #thong-bao-thong-ke, #thong-bao-lop, .khoa-quan-tri { display: none !important; }
+      header.trang, nav.tab, .hang-nhap, .ghi-chu, #thong-bao-thong-ke, #thong-bao-lop, .khoa-quan-tri, .thanh-nhap-diem { display: none !important; }
       .the { box-shadow: none !important; border: none !important; padding: 0 !important; }
       
       .chi-hien-khi-in { display: block !important; }
@@ -627,9 +713,11 @@
             <option value="">-- Chọn lớp --</option>
           </select>
           <button class="nut" id="nut-xem-lop">Xem danh sách</button>
+          <button class="nut" id="nut-che-do-nhap" style="display:none; background:var(--warning);">✏️ Nhập điểm</button>
           <button class="nut" id="nut-xuat-excel-lop" style="display:none; background:var(--success)">Tải về Excel</button>
         </div>
         <div id="thong-bao-lop"></div>
+        <div id="thanh-cong-cu-nhap"></div>
         <div id="ket-qua-lop"></div>
       </div>
     </section>
@@ -682,6 +770,33 @@
   }
 
   let matKhauPhien = null; // giữ mật khẩu trong bộ nhớ tạm của phiên làm việc, không lưu lại
+  let isAdminUser = false;
+
+  // Trạng thái chế độ nhập điểm trực tiếp
+  let currentLopData = [];
+  let originalLopData = [];
+  let currentKyLop = '';
+  let currentTenLop = '';
+  let isEditMode = false;
+  let dirtyCells = new Set();
+  let invalidCells = new Set();
+
+  function capNhatNutCheDoNhap() {
+    const btnNhap = document.getElementById('nut-che-do-nhap');
+    if (!btnNhap) return;
+    if (isAdminUser && currentLopData.length > 0 && !isEditMode) {
+      btnNhap.style.display = 'inline-flex';
+    } else {
+      btnNhap.style.display = 'none';
+    }
+  }
+
+  window.addEventListener('beforeunload', (e) => {
+    if (isEditMode && dirtyCells.size > 0) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 
   // ====== LẤY DANH SÁCH LỚP ======
   function loadDanhSachLop() {
@@ -707,6 +822,11 @@
   // ====== CHUYỂN TAB ======
   document.querySelectorAll('.tab-nut').forEach(nut => {
     nut.addEventListener('click', () => {
+      if (isEditMode && dirtyCells.size > 0 && nut.dataset.tab !== 'lop') {
+        if (!confirm(`Bạn có ${dirtyCells.size} ô điểm chưa lưu. Bạn vẫn muốn chuyển sang tab khác?`)) {
+          return;
+        }
+      }
       document.querySelectorAll('.tab-nut').forEach(n => n.classList.remove('dang-chon'));
       document.querySelectorAll('.khung').forEach(k => k.classList.remove('dang-chon'));
       nut.classList.add('dang-chon');
@@ -724,7 +844,7 @@
     HK1: 'Học kỳ 1', HK2: 'Học kỳ 2', CaNam: 'Cả năm'
   };
 
-  function autoCalculateTT22(hs, ky) {
+  function autoCalculateTT22(hs, ky, resetIfEmpty = false) {
       if (ky === 'HK1' || ky === 'HK2') {
           let sumTX = 0;
           let countTX = 0;
@@ -757,6 +877,8 @@
           
           if (totalWeight > 0) {
              hs['ĐTB mhk'] = (Math.round((totalScore / totalWeight) * 10) / 10).toFixed(1).replace('.', ',');
+          } else if (resetIfEmpty) {
+             hs['ĐTB mhk'] = '';
           }
       } else if (ky === 'CaNam') {
           let hk1 = NaN, hk2 = NaN;
@@ -765,6 +887,8 @@
           
           if (!isNaN(hk1) && !isNaN(hk2)) {
               hs['TB Cả năm'] = (Math.round((hk1 + 2 * hk2) / 3 * 10) / 10).toFixed(1).replace('.', ',');
+          } else if (resetIfEmpty) {
+              hs['TB Cả năm'] = '';
           }
       }
   }
@@ -792,7 +916,155 @@
   }
 
 
-  // ====== TAB 2: XEM THEO LỚP / KỲ ======
+  // ====== TAB 2: XEM THEO LỚP / KỲ & NHẬP ĐIỂM TRỰC TIẾP ======
+  const COT_KHONG_SUA = ['Lớp', 'STT', 'Họ', 'Tên', 'ĐTB mhk', 'TB Cả năm', 'Xếp loại', 'Xếp hạng'];
+  const COT_VAN_BAN = ['Nhận xét', 'Ghi chú'];
+
+  function escapeAttr(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function kiemTraDiemHopLe(valStr) {
+    const s = (valStr || '').toString().trim();
+    if (s === '') return true;
+    if (!/^\d+([.,]\d{1,2})?$/.test(s)) return false;
+    const num = parseFloat(s.replace(',', '.'));
+    return !isNaN(num) && num >= 0 && num <= 10;
+  }
+
+  function capNhatThanhCongCuNhap() {
+    const container = document.getElementById('thanh-cong-cu-nhap');
+    if (!container) return;
+    if (!isEditMode) {
+      container.innerHTML = '';
+      return;
+    }
+
+    const soSua = dirtyCells.size;
+    const soLoi = invalidCells.size;
+    let trangThaiHtml = `<strong>✏️ Đang ở chế độ nhập điểm — Lớp ${currentTenLop} (${TEN_KY[currentKyLop] || currentKyLop})</strong>`;
+    if (soLoi > 0) {
+      trangThaiHtml += ` <span style="color:var(--danger); font-weight:600;">• ⚠️ Có ${soLoi} ô sai định dạng (chỉ nhận 0–10)</span>`;
+    } else if (soSua > 0) {
+      trangThaiHtml += ` <span style="color:#b45309; font-weight:600;">• Đã sửa ${soSua} ô (chưa lưu)</span>`;
+    } else {
+      trangThaiHtml += ` <span style="color:var(--text-muted);">• Chưa có thay đổi</span>`;
+    }
+
+    const statusEl = document.getElementById('trang-thai-sua');
+    if (statusEl) {
+      statusEl.innerHTML = trangThaiHtml;
+      const btnLuu = document.getElementById('nut-luu-diem');
+      if (btnLuu) btnLuu.disabled = (soSua === 0 || soLoi > 0);
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="thanh-nhap-diem">
+        <div class="trang-thai-nhap">
+          <div id="trang-thai-sua">${trangThaiHtml}</div>
+          <div class="huong-dan-phim">Mẹo: Nhấn <b>Enter</b> hoặc mũi tên để chuyển ô • Có thể <b>Copy–Paste</b> cả cột từ Excel/Word vào bảng.</div>
+        </div>
+        <div class="nhom-nut-nhap">
+          <button type="button" class="nut nut-nho" id="nut-luu-diem" style="background:var(--success);" ${soSua === 0 || soLoi > 0 ? 'disabled' : ''}>💾 Lưu điểm</button>
+          <button type="button" class="nut vien nut-nho" id="nut-hoan-tac-diem">↩️ Hoàn tác</button>
+          <button type="button" class="nut vien nut-nho" id="nut-thoat-nhap" style="border-color:#94a3b8; color:#475569;">✖ Thoát</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('nut-luu-diem').addEventListener('click', luuBangDiem);
+    document.getElementById('nut-hoan-tac-diem').addEventListener('click', () => {
+      if (dirtyCells.size > 0 && !confirm('Hoàn tác toàn bộ các ô vừa sửa về dữ liệu gốc?')) return;
+      currentLopData = JSON.parse(JSON.stringify(originalLopData));
+      dirtyCells.clear();
+      invalidCells.clear();
+      renderDanhSachLop(currentLopData, currentKyLop, currentTenLop);
+    });
+    document.getElementById('nut-thoat-nhap').addEventListener('click', () => {
+      if (dirtyCells.size > 0 && !confirm(`Bạn có ${dirtyCells.size} ô điểm chưa lưu. Thoát và hủy thay đổi?`)) return;
+      currentLopData = JSON.parse(JSON.stringify(originalLopData));
+      isEditMode = false;
+      dirtyCells.clear();
+      invalidCells.clear();
+      capNhatNutCheDoNhap();
+      capNhatThanhCongCuNhap();
+      renderDanhSachLop(currentLopData, currentKyLop, currentTenLop);
+    });
+  }
+
+  function luuBangDiem() {
+    if (invalidCells.size > 0) {
+      hienThongBao('thong-bao-lop', 'Vui lòng sửa các ô báo đỏ (điểm phải từ 0 đến 10) trước khi lưu.', 'loi');
+      const firstErr = document.querySelector('input.o-diem.loi-diem');
+      if (firstErr) firstErr.focus();
+      return;
+    }
+    if (dirtyCells.size === 0) {
+      hienThongBao('thong-bao-lop', 'Chưa có thay đổi nào để lưu.', 'loi');
+      return;
+    }
+
+    const btnLuu = document.getElementById('nut-luu-diem');
+    if (btnLuu) {
+      btnLuu.disabled = true;
+      btnLuu.textContent = '⏳ Đang lưu...';
+    }
+    hienThongBao('thong-bao-lop', '', '');
+
+    // Chuẩn hóa giá trị và tính lại ĐTB trước khi gửi lên Google Sheet
+    const recordsToSave = currentLopData.map(hs => {
+      const copy = { ...hs };
+      delete copy['Xếp hạng'];
+      Object.keys(copy).forEach(k => {
+        if (typeof copy[k] === 'string') {
+          copy[k] = copy[k].trim();
+        }
+      });
+      autoCalculateTT22(copy, currentKyLop, true);
+      return copy;
+    });
+
+    goiAPI('updateDiemLop', {
+      ky: currentKyLop,
+      lop: currentTenLop,
+      records: recordsToSave,
+      password: matKhauPhien
+    })
+      .then(soDong => {
+        currentLopData = recordsToSave;
+        originalLopData = JSON.parse(JSON.stringify(recordsToSave));
+        isEditMode = false;
+        dirtyCells.clear();
+        invalidCells.clear();
+        capNhatNutCheDoNhap();
+        capNhatThanhCongCuNhap();
+        renderDanhSachLop(currentLopData, currentKyLop, currentTenLop);
+        hienThongBao('thong-bao-lop', `✅ Đã lưu thành công bảng điểm lớp ${currentTenLop} (${soDong} học sinh) lên Google Sheet!`, 'tot');
+      })
+      .catch(loi => {
+        if (btnLuu) {
+          btnLuu.disabled = false;
+          btnLuu.textContent = '💾 Lưu điểm';
+        }
+        hienThongBao('thong-bao-lop', 'Lỗi khi lưu điểm: ' + loi.message, 'loi');
+      });
+  }
+
+  document.getElementById('nut-che-do-nhap').addEventListener('click', () => {
+    if (!isAdminUser || !currentLopData.length) return;
+    isEditMode = true;
+    dirtyCells.clear();
+    invalidCells.clear();
+    hienThongBao('thong-bao-lop', '', '');
+    capNhatNutCheDoNhap();
+    renderDanhSachLop(currentLopData, currentKyLop, currentTenLop);
+  });
+
   document.getElementById('nut-xem-lop').addEventListener('click', () => {
     const ky = document.getElementById('chon-ky-lop').value;
     const lop = document.getElementById('chon-lop-lop').value;
@@ -802,30 +1074,162 @@
        return;
     }
 
+    if (isEditMode && dirtyCells.size > 0) {
+      if (!confirm(`Bạn có ${dirtyCells.size} ô điểm chưa lưu. Tải lại danh sách sẽ mất các thay đổi này?`)) {
+        return;
+      }
+    }
+
+    isEditMode = false;
+    dirtyCells.clear();
+    invalidCells.clear();
+    capNhatThanhCongCuNhap();
+
     hienThongBao('thong-bao-lop', '', '');
     document.getElementById('ket-qua-lop').innerHTML = 'Đang tải...';
     document.getElementById('nut-xem-lop').disabled = true;
+    document.getElementById('nut-che-do-nhap').style.display = 'none';
 
     goiAPI('getDanhSachLop', { ky, lop })
       .then(ds => {
         document.getElementById('nut-xem-lop').disabled = false;
-        renderDanhSachLop(ds, ky, lop);
+        currentKyLop = ky;
+        currentTenLop = lop;
+        currentLopData = ds;
+        originalLopData = JSON.parse(JSON.stringify(ds));
+
+        renderDanhSachLop(currentLopData, ky, lop);
+        capNhatNutCheDoNhap();
         
         // Hiện nút Tải về Excel
         const btnExcel = document.getElementById('nut-xuat-excel-lop');
-        btnExcel.style.display = 'inline-block';
-        btnExcel.onclick = () => xuatExcelBaoCao(ds, `DanhSach_${ky}_${lop}`);
+        btnExcel.style.display = ds.length ? 'inline-block' : 'none';
+        btnExcel.onclick = () => xuatExcelBaoCao(currentLopData, `DanhSach_${ky}_${lop}`);
       })
       .catch(loi => {
         document.getElementById('nut-xem-lop').disabled = false;
         document.getElementById('nut-xuat-excel-lop').style.display = 'none';
+        document.getElementById('nut-che-do-nhap').style.display = 'none';
         hienThongBao('thong-bao-lop', loi.message, 'loi');
       });
   });
 
+  function xuLyThayDoiODiem(inputEl) {
+    const rowIdx = parseInt(inputEl.dataset.row, 10);
+    const col = inputEl.dataset.col;
+    const isTextCol = COT_VAN_BAN.includes(col);
+    const val = inputEl.value;
+    const key = `${rowIdx}::${col}`;
+
+    currentLopData[rowIdx][col] = val;
+
+    // Kiểm tra hợp lệ nếu là cột điểm số
+    if (!isTextCol) {
+      if (kiemTraDiemHopLe(val)) {
+        inputEl.classList.remove('loi-diem');
+        invalidCells.delete(key);
+      } else {
+        inputEl.classList.add('loi-diem');
+        invalidCells.add(key);
+      }
+    }
+
+    // Đánh dấu ô đã thay đổi so với gốc
+    const origVal = ((originalLopData[rowIdx] && originalLopData[rowIdx][col]) || '').toString().trim();
+    if (val.trim() !== origVal) {
+      inputEl.classList.add('da-sua');
+      dirtyCells.add(key);
+    } else {
+      inputEl.classList.remove('da-sua');
+      dirtyCells.delete(key);
+    }
+
+    // Tự động tính lại ĐTB và Xếp loại ngay trên dòng hiện tại
+    const hs = currentLopData[rowIdx];
+    autoCalculateTT22(hs, currentKyLop, true);
+    const cotDiem = (currentKyLop === 'CaNam') ? 'TB Cả năm' : 'ĐTB mhk';
+    const dtbCell = document.querySelector(`td[data-calc-dtb="${rowIdx}"]`);
+    if (dtbCell) dtbCell.innerHTML = formatDiem(hs[cotDiem] || '');
+    const xlCell = document.querySelector(`td[data-calc-xl="${rowIdx}"]`);
+    if (xlCell) xlCell.innerHTML = xepLoaiDiem(hs[cotDiem]);
+
+    capNhatThanhCongCuNhap();
+  }
+
+  function ganSuKienBangNhapDiem(editableCols) {
+    const inputs = document.querySelectorAll('#ket-qua-lop input.o-diem');
+    inputs.forEach(inp => {
+      inp.addEventListener('input', () => xuLyThayDoiODiem(inp));
+
+      inp.addEventListener('keydown', (e) => {
+        const row = parseInt(inp.dataset.row, 10);
+        const col = inp.dataset.col;
+        const colIdx = editableCols.indexOf(col);
+        let nextRow = row;
+        let nextColIdx = colIdx;
+
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          nextRow = row + 1;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          nextRow = row - 1;
+        } else if (e.key === 'ArrowRight' && !COT_VAN_BAN.includes(col)) {
+          if (inp.selectionStart === inp.value.length) {
+            e.preventDefault();
+            nextColIdx = colIdx + 1;
+          }
+        } else if (e.key === 'ArrowLeft' && !COT_VAN_BAN.includes(col)) {
+          if (inp.selectionStart === 0) {
+            e.preventDefault();
+            nextColIdx = colIdx - 1;
+          }
+        } else {
+          return;
+        }
+
+        const targetCol = editableCols[nextColIdx];
+        if (!targetCol) return;
+        const targetInput = document.querySelector(`#ket-qua-lop input.o-diem[data-row="${nextRow}"][data-col="${targetCol}"]`);
+        if (targetInput) {
+          targetInput.focus();
+          targetInput.select();
+        }
+      });
+
+      // Hỗ trợ dán cả cột / nhiều ô từ Excel hoặc Word
+      inp.addEventListener('paste', (e) => {
+        const text = (e.clipboardData || window.clipboardData).getData('text');
+        if (!text || (!text.includes('\n') && !text.includes('\t'))) return;
+
+        e.preventDefault();
+        const startRow = parseInt(inp.dataset.row, 10);
+        const startColIdx = editableCols.indexOf(inp.dataset.col);
+        const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+        // Bỏ dòng trống cuối cùng do Excel tự thêm khi copy
+        if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+
+        lines.forEach((line, rOffset) => {
+          const cells = line.split('\t');
+          cells.forEach((cellVal, cOffset) => {
+            const targetRow = startRow + rOffset;
+            const targetCol = editableCols[startColIdx + cOffset];
+            if (!targetCol || targetRow >= currentLopData.length) return;
+            const targetInput = document.querySelector(`#ket-qua-lop input.o-diem[data-row="${targetRow}"][data-col="${targetCol}"]`);
+            if (targetInput) {
+              targetInput.value = cellVal.trim();
+              xuLyThayDoiODiem(targetInput);
+            }
+          });
+        });
+      });
+    });
+  }
+
   function renderDanhSachLop(ds, ky) {
     if (!ds.length) {
       document.getElementById('ket-qua-lop').innerHTML = '<p class="ghi-chu">Chưa có dữ liệu cho kỳ này.</p>';
+      capNhatThanhCongCuNhap();
       return;
     }
     
@@ -892,18 +1296,33 @@
     });
     if (!columnsToRender.includes('Xếp loại')) columnsToRender.push('Xếp loại', 'Xếp hạng');
 
-    let html = `<div class="cuon-bang"><table class="bang-diem"><tr>${columnsToRender.map(c => `<th>${c}</th>`).join('')}</tr>`;
-    ds.forEach(hs => {
+    const editableCols = columnsToRender.filter(c => !COT_KHONG_SUA.includes(c));
+
+    let html = `<div class="cuon-bang"><table class="bang-diem ${isEditMode ? 'dang-nhap-diem' : ''}"><tr>${columnsToRender.map(c => `<th>${c}</th>`).join('')}</tr>`;
+    ds.forEach((hs, rowIdx) => {
       const xl = xepLoaiDiem(hs[cotDiem]);
       const hang = hs['Xếp hạng'] ? `<span style="font-weight: bold; color: var(--primary)">${hs['Xếp hạng']}</span>` : '-';
       
       html += `<tr>${columnsToRender.map(c => {
-         if (c === 'Xếp loại') return `<td>${xl}</td>`;
+         if (c === 'Xếp loại') return `<td data-calc-xl="${rowIdx}">${xl}</td>`;
          if (c === 'Xếp hạng') return `<td style="text-align: center">${hang}</td>`;
-         const val = hs[c] || '';
+         const val = hs[c] ?? '';
+
+         if (isEditMode && editableCols.includes(c)) {
+           const isTextCol = COT_VAN_BAN.includes(c);
+           const key = `${rowIdx}::${c}`;
+           const cls = ['o-diem'];
+           if (isTextCol) cls.push('cot-chu');
+           if (dirtyCells.has(key)) cls.push('da-sua');
+           if (invalidCells.has(key)) cls.push('loi-diem');
+           const inputModeAttr = isTextCol ? '' : 'inputmode="decimal"';
+           return `<td><input type="text" class="${cls.join(' ')}" data-row="${rowIdx}" data-col="${escapeAttr(c)}" value="${escapeAttr(val)}" ${inputModeAttr}></td>`;
+         }
+
          const boQuaToMau = ['STT', 'Lớp', 'Họ', 'Tên', 'Nhận xét', 'Ghi chú'];
          const valFmt = boQuaToMau.includes(c) ? val : formatDiem(val);
-         return `<td>${valFmt}</td>`;
+         const dtbAttr = (c === cotDiem) ? ` data-calc-dtb="${rowIdx}"` : '';
+         return `<td${dtbAttr}>${valFmt}</td>`;
       }).join('')}</tr>`;
     });
     html += '</table></div>';
@@ -960,6 +1379,11 @@
     statsHtml += `</table></div></div>`;
 
     document.getElementById('ket-qua-lop').innerHTML = html + statsHtml + warningHtml;
+
+    capNhatThanhCongCuNhap();
+    if (isEditMode) {
+      ganSuKienBangNhapDiem(editableCols);
+    }
   }
 
   // ====== TAB: THỐNG KÊ (DASHBOARD) ======
@@ -1430,7 +1854,8 @@
 
         document.getElementById('user-role').textContent = role === 'admin' ? 'Quản trị viên (Admin)' : 'Thành viên (Viewer)';
 
-        if (role === 'admin') {
+        isAdminUser = (role === 'admin');
+        if (isAdminUser) {
           document.getElementById('khu-vuc-admin').classList.remove('an');
           document.getElementById('khu-vuc-import').classList.remove('an');
           document.getElementById('nut-link-admin').classList.remove('an');
@@ -1440,13 +1865,32 @@
           document.getElementById('khu-vuc-import').classList.add('an');
           document.getElementById('nut-link-admin').classList.add('an');
           document.getElementById('tab-quan-tri').classList.add('an');
+          if (isEditMode) {
+            isEditMode = false;
+            dirtyCells.clear();
+            invalidCells.clear();
+            capNhatThanhCongCuNhap();
+            renderDanhSachLop(currentLopData, currentKyLop, currentTenLop);
+          }
         }
+        capNhatNutCheDoNhap();
       } catch (err) {
         console.error("Lỗi khi kiểm tra phân quyền: ", err);
+        isAdminUser = false;
+        capNhatNutCheDoNhap();
         document.getElementById('user-role').textContent = 'Lỗi quyền truy cập (Rules)';
         alert("Không thể kiểm tra phân quyền. Vui lòng kiểm tra Firestore Rules trên Firebase.\nLỗi chi tiết: " + err.message);
       }
     } else {
+      isAdminUser = false;
+      if (isEditMode) {
+        isEditMode = false;
+        dirtyCells.clear();
+        invalidCells.clear();
+        capNhatThanhCongCuNhap();
+        renderDanhSachLop(currentLopData, currentKyLop, currentTenLop);
+      }
+      capNhatNutCheDoNhap();
       document.getElementById('khu-vuc-khoa').classList.remove('an');
       document.getElementById('khu-vuc-user-info').classList.add('an');
       document.getElementById('khu-vuc-admin').classList.add('an');
