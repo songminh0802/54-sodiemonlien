@@ -519,6 +519,35 @@
       display: none !important;
     }
 
+    /* CỘT ĐIỂM PHỤ (KHÔNG TÍNH ĐTB) */
+    table.bang-diem th.cot-phu-th {
+      background: #f5f3ff;
+      color: #6d28d9;
+      border-left: 1px dashed #c4b5fd;
+    }
+
+    table.bang-diem td.cot-phu-td {
+      background: #faf8ff;
+      border-left: 1px dashed #e9d5ff;
+    }
+
+    table.bang-diem tr:hover td.cot-phu-td {
+      background: #f3e8ff;
+    }
+
+    .nhan-phu {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: lowercase;
+      background: #ede9fe;
+      color: #7c3aed;
+      padding: 1px 5px;
+      border-radius: 999px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
     .an { display: none !important; }
 
     /* DASHBOARD CSS */
@@ -1042,6 +1071,7 @@
   // ====== TAB 2: XEM THEO LỚP / KỲ & NHẬP ĐIỂM TRỰC TIẾP ======
   const COT_KHONG_SUA = ['Lớp', 'STT', 'Họ', 'Tên', 'ĐTB mhk', 'TB Cả năm', 'Xếp loại', 'Xếp hạng'];
   const COT_VAN_BAN = ['Nhận xét', 'Ghi chú'];
+  const COT_PHU = ['Phụ 1', 'Phụ 2'];
 
   // Trạng thái tìm kiếm thông minh
   let currentSearchQuery = '';
@@ -1507,7 +1537,16 @@
       return;
     }
     
-    // Tự động tính toán điểm trung bình động
+    // Đảm bảo luôn có sẵn cột Phụ 1, Phụ 2 cho HK1 & HK2 (kể cả khi Sheet chưa kịp cập nhật header)
+    if (ky === 'HK1' || ky === 'HK2') {
+      ds.forEach(hs => {
+        COT_PHU.forEach(cp => {
+          if (hs[cp] === undefined) hs[cp] = '';
+        });
+      });
+    }
+
+    // Tự động tính toán điểm trung bình động (chỉ tính TX1-TX4, ĐĐGgk, ĐĐGck — không tính cột phụ)
     ds.forEach(hs => autoCalculateTT22(hs, ky));
 
     const cotDiem = (ky === 'CaNam') ? 'TB Cả năm' : 'ĐTB mhk';
@@ -1563,17 +1602,34 @@
         }
     }
     
-    // Đặt cột Xếp loại và Xếp hạng trước Nhận xét hoặc Ghi chú
+    // Sắp xếp cột hiển thị: chèn Phụ 1, Phụ 2 ngay sau TX4; đặt Xếp loại và Xếp hạng trước Nhận xét hoặc Ghi chú
     const columnsToRender = [];
+    const hasPhuCols = (ky === 'HK1' || ky === 'HK2') && COT_PHU.some(cp => cot.includes(cp));
     cot.forEach(c => {
+      if (hasPhuCols && COT_PHU.includes(c)) return; // sẽ chèn ngay sau TX4
       if (c === 'Nhận xét' || c === 'Ghi chú') columnsToRender.push('Xếp loại', 'Xếp hạng');
       columnsToRender.push(c);
+      if (hasPhuCols && c === 'TX4') {
+        COT_PHU.forEach(cp => {
+          if (cot.includes(cp)) columnsToRender.push(cp);
+        });
+      }
     });
+    if (hasPhuCols) {
+      COT_PHU.forEach(cp => {
+        if (cot.includes(cp) && !columnsToRender.includes(cp)) columnsToRender.push(cp);
+      });
+    }
     if (!columnsToRender.includes('Xếp loại')) columnsToRender.push('Xếp loại', 'Xếp hạng');
 
     const editableCols = columnsToRender.filter(c => !COT_KHONG_SUA.includes(c));
 
-    let html = `<div class="cuon-bang"><table class="bang-diem ${isEditMode ? 'dang-nhap-diem' : ''}"><tr>${columnsToRender.map(c => `<th>${c}</th>`).join('')}</tr>`;
+    let html = `<div class="cuon-bang"><table class="bang-diem ${isEditMode ? 'dang-nhap-diem' : ''}"><tr>${columnsToRender.map(c => {
+      if (COT_PHU.includes(c)) {
+        return `<th class="cot-phu-th" title="Cột điểm phụ — không dùng để tính ĐTB">${c}<span class="nhan-phu">phụ</span></th>`;
+      }
+      return `<th>${c}</th>`;
+    }).join('')}</tr>`;
     ds.forEach((hs, rowIdx) => {
       const xl = xepLoaiDiem(hs[cotDiem]);
       const hang = hs['Xếp hạng'] ? `<span style="font-weight: bold; color: var(--primary)">${hs['Xếp hạng']}</span>` : '-';
@@ -1582,6 +1638,8 @@
          if (c === 'Xếp loại') return `<td data-calc-xl="${rowIdx}">${xl}</td>`;
          if (c === 'Xếp hạng') return `<td style="text-align: center">${hang}</td>`;
          const val = hs[c] ?? '';
+         const isPhu = COT_PHU.includes(c);
+         const phuClassAttr = isPhu ? ' class="cot-phu-td"' : '';
 
          if (isEditMode && editableCols.includes(c)) {
            const isTextCol = COT_VAN_BAN.includes(c);
@@ -1591,21 +1649,21 @@
            if (dirtyCells.has(key)) cls.push('da-sua');
            if (invalidCells.has(key)) cls.push('loi-diem');
            const inputModeAttr = isTextCol ? '' : 'inputmode="decimal"';
-           return `<td><input type="text" class="${cls.join(' ')}" data-row="${rowIdx}" data-col="${escapeAttr(c)}" value="${escapeAttr(val)}" ${inputModeAttr}></td>`;
+           return `<td${phuClassAttr}><input type="text" class="${cls.join(' ')}" data-row="${rowIdx}" data-col="${escapeAttr(c)}" value="${escapeAttr(val)}" ${inputModeAttr}></td>`;
          }
 
          const boQuaToMau = ['STT', 'Lớp', 'Họ', 'Tên', 'Nhận xét', 'Ghi chú'];
          const valFmt = boQuaToMau.includes(c) ? val : formatDiem(val);
          const dtbAttr = (c === cotDiem) ? ` data-calc-dtb="${rowIdx}"` : '';
-         return `<td${dtbAttr}>${valFmt}</td>`;
+         return `<td${phuClassAttr}${dtbAttr}>${valFmt}</td>`;
       }).join('')}</tr>`;
     });
     html += `<tr id="dong-khong-ket-qua" class="an"><td colspan="${columnsToRender.length}" style="text-align:center; color:var(--text-muted); padding:24px; font-style:italic;">Không tìm thấy học sinh nào phù hợp với điều kiện lọc.</td></tr>`;
     html += '</table></div>';
 
-    // Tính toán bảng thống kê chi tiết cho từng cột điểm
-    const boQuaToMau = ['STT', 'Lớp', 'Họ', 'Tên', 'Nhận xét', 'Ghi chú'];
-    const scoreCols = cot.filter(c => !boQuaToMau.includes(c));
+    // Tính toán bảng thống kê chi tiết cho từng cột điểm (theo đúng thứ tự hiển thị)
+    const boQuaToMau = ['STT', 'Lớp', 'Họ', 'Tên', 'Nhận xét', 'Ghi chú', 'Xếp loại', 'Xếp hạng'];
+    const scoreCols = columnsToRender.filter(c => !boQuaToMau.includes(c));
     
     let statsHtml = `<div class="thong-ke-chi-tiet" style="margin-bottom: 30px; margin-top: 10px;">
       <h3 style="text-align: center; color: var(--primary); margin-bottom: 12px; font-size: 1.1rem; font-weight: 600; text-transform: uppercase;">Thống kê chi tiết các cột điểm</h3>
@@ -1642,8 +1700,9 @@
           const ptD = ((count.D / total) * 100).toFixed(1) + '%';
           const ptC = ((count.C / total) * 100).toFixed(1) + '%';
           
+          const labelCot = COT_PHU.includes(sc) ? `${sc} <span class="nhan-phu">phụ</span>` : sc;
           statsHtml += `<tr>
-            <td style="font-weight: bold; color: var(--primary);">${sc}</td>
+            <td style="font-weight: bold; color: var(--primary);">${labelCot}</td>
             <td style="font-weight: 600;">${total}</td>
             <td>${count.T} <span style="font-size: 0.85em; color: #6b7280;">(${ptT})</span></td>
             <td>${count.K} <span style="font-size: 0.85em; color: #6b7280;">(${ptK})</span></td>
@@ -1931,8 +1990,9 @@
           const ptD = ((sCount.D / sTotal) * 100).toFixed(0) + '%';
           const ptC = ((sCount.C / sTotal) * 100).toFixed(0) + '%';
           
+          const labelCotTk = COT_PHU.includes(sc) ? `${sc} <span class="nhan-phu">phụ</span>` : sc;
           statsDiemHtml += `<tr>
-            <td style="font-weight: bold; color: var(--primary);">${sc}</td>
+            <td style="font-weight: bold; color: var(--primary);">${labelCotTk}</td>
             <td style="font-weight: 600;">${sTotal}</td>
             <td>${sCount.T} <span style="font-size: 0.85em; color: #6b7280;">(${ptT})</span></td>
             <td>${sCount.K} <span style="font-size: 0.85em; color: #6b7280;">(${ptK})</span></td>
@@ -2226,8 +2286,8 @@
         const rawData = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
         
         // Danh sách cột chuẩn mực cần có cho mỗi kỳ (để gửi lên server)
-        const COLS_K1 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét'];
-        const COLS_K2 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét', 'HKI', 'HKII', 'CN'];
+        const COLS_K1 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét', 'Phụ 1', 'Phụ 2'];
+        const COLS_K2 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét', 'HKI', 'HKII', 'CN', 'Phụ 1', 'Phụ 2'];
         const COLS_CA = ['STT', 'Họ', 'Tên', 'TBHK 1', 'TBHK 2', 'TB Cả năm', 'Điểm thi lại', 'Ghi chú'];
         
         let targetCols = [];
