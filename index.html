@@ -2286,8 +2286,8 @@
         const rawData = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
         
         // Danh sách cột chuẩn mực cần có cho mỗi kỳ (để gửi lên server)
-        const COLS_K1 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét', 'Phụ 1', 'Phụ 2'];
-        const COLS_K2 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét', 'HKI', 'HKII', 'CN', 'Phụ 1', 'Phụ 2'];
+        const COLS_K1 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'Phụ 1', 'Phụ 2', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét'];
+        const COLS_K2 = ['STT', 'Họ', 'Tên', 'TX1', 'TX2', 'TX3', 'TX4', 'Phụ 1', 'Phụ 2', 'ĐĐGgk', 'ĐĐGck', 'ĐTB mhk', 'Nhận xét', 'HKI', 'HKII', 'CN'];
         const COLS_CA = ['STT', 'Họ', 'Tên', 'TBHK 1', 'TBHK 2', 'TB Cả năm', 'Điểm thi lại', 'Ghi chú'];
         
         let targetCols = [];
